@@ -1,0 +1,123 @@
+#
+# Copyright (c) 2026 ZettaScale Technology
+#
+# This program and the accompanying materials are made available under the
+# terms of the Eclipse Public License 2.0 which is available at
+# http://www.eclipse.org/legal/epl-2.0, or the Apache License, Version 2.0
+# which is available at https://www.apache.org/licenses/LICENSE-2.0.
+#
+# SPDX-License-Identifier: EPL-2.0 OR Apache-2.0
+#
+# Contributors:
+#   ZettaScale Zenoh Team, <zenoh@zettascale.tech>
+#
+name: nuttx
+
+on:
+  workflow_call:
+
+env:
+  NUTTX_REF: e510631c55234729cc320ebdec74ddccfc029f90
+  NUTTX_APPS_REF: d3a4cafbce363e8e2674589b59d7078ade6da0b2
+  ZENOH_REF: ad7fd91dfb795b149d9a58c90f3be6a361c001e9
+
+jobs:
+  router:
+    name: Build a router with the serial link
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: zenohd
+          key: zenohd-serial-${{ runner.os }}-${{ env.ZENOH_REF }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          repository: eclipse-zenoh/zenoh
+          ref: ${{ env.ZENOH_REF }}
+          path: zenoh
+      - name: Build zenohd
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: zenoh
+        run: |
+          cargo build -p zenohd --no-default-features --features zenoh/transport_serial,zenoh/transport_tcp
+          cp target/debug/zenohd ../zenohd
+
+  test:
+    name: Test on ${{ matrix.target }}
+    needs: router
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: sim
+            config: sim:nsh
+            build: cmake
+            tests: --sim ../nuttx/build/nuttx serial
+          - target: qemu-armv7a
+            config: qemu-armv7a:nsh
+            build: make
+            tests: --qemu ../nuttx/nuttx tcp serial
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: zenoh-pico
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: apache/nuttx
+          ref: ${{ env.NUTTX_REF }}
+          path: nuttx
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: apache/nuttx-apps
+          ref: ${{ env.NUTTX_APPS_REF }}
+          path: apps
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: zenohd
+          key: zenohd-serial-${{ runner.os }}-${{ env.ZENOH_REF }}
+          fail-on-cache-miss: true
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.11'
+
+      - name: Install requirements
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build genromfs xxd gcc-arm-none-eabi qemu-system-arm
+          pip install kconfiglib
+
+      - name: Build the examples for the host
+        working-directory: zenoh-pico
+        run: |
+          cmake -B build -G Ninja -DBUILD_TESTING=OFF
+          cmake --build build
+
+      - name: Build NuttX with CMake
+        if: matrix.build == 'cmake'
+        working-directory: nuttx
+        run: |
+          ln -s "$GITHUB_WORKSPACE/zenoh-pico/nuttx" ../apps/external
+          cmake -B build -G Ninja -DBOARD_CONFIG=${{ matrix.config }}
+          cat ../zenoh-pico/tests/nuttx/${{ matrix.target }}.config >> build/.config
+          cmake --build build -t olddefconfig
+          cmake --build build
+
+      - name: Build NuttX with Make
+        if: matrix.build == 'make'
+        working-directory: nuttx
+        run: |
+          ln -s "$GITHUB_WORKSPACE/zenoh-pico/nuttx" ../apps/external
+          ./tools/configure.sh -l ${{ matrix.config }}
+          cat ../zenoh-pico/tests/nuttx/${{ matrix.target }}.config >> .config
+          make olddefconfig
+          make -j"$(nproc)"
+
+      - name: Run the tests
+        working-directory: zenoh-pico
+        run: |
+          chmod +x ../zenohd
+          python3 tests/nuttx/run.py --router ../zenohd ${{ matrix.tests }}
+        timeout-minutes: 15

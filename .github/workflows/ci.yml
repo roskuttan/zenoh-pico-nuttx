@@ -912,6 +912,10 @@ jobs:
     name: Build Zephyr
     uses: ./.github/workflows/zephyr.yaml
 
+  nuttx:
+    name: Test NuttX
+    uses: ./.github/workflows/nuttx.yaml
+
   codacy-security-scan:
     name: Codacy Security Scan
     uses: ./.github/workflows/codacy-analysis.yml
@@ -957,6 +961,7 @@ jobs:
         espidf,
         freertos,
         mbed,
+        nuttx,
         rpi_pico,
         zephyr,
         codacy-security-scan,
