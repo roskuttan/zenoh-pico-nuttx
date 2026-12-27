@@ -13,6 +13,7 @@
 //
 #include <assert.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -479,6 +480,23 @@ static bool slist_starts_with_f(const void *left, const void *right) {
     return strncmp((char *)left, (char *)right, strlen((char *)left)) == 0;
 }
 
+typedef struct {
+    char offset;
+    uint64_t value;
+} slist_alignment_t;
+
+// On 32-bit targets, the pointer to the next node must not misalign the values that need an 8-byte alignment.
+void slist_alignment_test(void) {
+    const uint64_t value = 0x0123456789abcdef;
+    _z_slist_t *slist = _z_slist_push(NULL, &value, sizeof(value), _z_noop_copy, false);
+    slist = _z_slist_push_empty(slist, sizeof(value));
+    for (const _z_slist_t *node = slist; node != NULL; node = _z_slist_next(node)) {
+        assert((uintptr_t)_z_slist_value(node) % offsetof(slist_alignment_t, value) == 0);
+    }
+    assert(*(uint64_t *)_z_slist_value(_z_slist_next(slist)) == value);
+    _z_slist_free(&slist, _z_noop_clear);
+}
+
 void slist_test(void) {
     char *values[] = {"test1", "test2", "test3"};
     _z_slist_t *slist = NULL;
@@ -783,6 +801,7 @@ int main(void) {
     ring_iterator_test();
 
     slist_test();
+    slist_alignment_test();
 
     sorted_map_iterator_test();
     sorted_map_iterator_deletion_test();

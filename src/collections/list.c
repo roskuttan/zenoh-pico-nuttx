@@ -249,7 +249,18 @@ typedef struct _z_slist_node_data_t {
     _z_slist_t *next;
 } _z_slist_node_data_t;
 
-#define NODE_DATA_SIZE sizeof(_z_slist_node_data_t)
+// The value follows the node data, at an offset suitable for any type. On 32-bit targets, the size of the node data
+// alone would misalign the types that need an 8-byte alignment.
+typedef struct _z_slist_node_layout_t {
+    _z_slist_node_data_t data;
+    union {
+        void *ptr;
+        long long integer;
+        double real;
+    } value;
+} _z_slist_node_layout_t;
+
+#define NODE_DATA_SIZE offsetof(_z_slist_node_layout_t, value)
 
 static inline _z_slist_node_data_t *_z_slist_node_data(const _z_slist_t *list) { return (_z_slist_node_data_t *)list; }
 
