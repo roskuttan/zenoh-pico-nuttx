@@ -27,6 +27,7 @@ z_result_t _z_udp_unicast_address_valid(const _z_string_t *address) {
     return ret;
 }
 
+#if defined(ZP_PLATFORM_SOCKET_LINKS_ENABLED)
 z_result_t _z_udp_unicast_endpoint_init_from_address(_z_sys_net_endpoint_t *ep, const _z_string_t *address) {
     z_result_t ret = _Z_RES_OK;
     char *host = _z_endpoint_parse_host(address);
@@ -42,3 +43,4 @@ z_result_t _z_udp_unicast_endpoint_init_from_address(_z_sys_net_endpoint_t *ep, 
     z_free(port);
     return ret;
 }
+#endif  // defined(ZP_PLATFORM_SOCKET_LINKS_ENABLED)

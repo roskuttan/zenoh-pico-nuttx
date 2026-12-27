@@ -49,7 +49,9 @@ z_result_t _z_socket_set_blocking(const _z_sys_net_socket_t *sock, bool blocking
 
 void _z_socket_close(_z_sys_net_socket_t *sock) {
     if (sock->_fd >= 0) {
+#if defined(ZP_PLATFORM_SOCKET_LINKS_ENABLED)
         shutdown(sock->_fd, SHUT_RDWR);
+#endif
         close(sock->_fd);
         sock->_fd = -1;
     }

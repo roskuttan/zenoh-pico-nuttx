@@ -14,7 +14,7 @@
 
 #include "zenoh-pico/link/transport/tcp.h"
 
-#if defined(ZP_PLATFORM_SOCKET_POSIX)
+#if defined(ZP_PLATFORM_SOCKET_POSIX) && defined(ZP_PLATFORM_SOCKET_LINKS_ENABLED)
 
 #include <arpa/inet.h>
 #include <errno.h>

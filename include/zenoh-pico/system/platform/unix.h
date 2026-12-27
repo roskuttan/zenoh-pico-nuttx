@@ -57,6 +57,8 @@ typedef struct {
     union {
 #if Z_FEATURE_LINK_TCP == 1 || Z_FEATURE_LINK_UDP_MULTICAST == 1 || Z_FEATURE_LINK_UDP_UNICAST == 1
         struct addrinfo *_iptcp;
+#else
+        void *_unused;  // ISO C doesn't allow an empty union
 #endif
     };
 } _z_sys_net_endpoint_t;
