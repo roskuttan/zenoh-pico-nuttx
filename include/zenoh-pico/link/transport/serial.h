@@ -33,6 +33,14 @@ void _z_serial_close(_z_sys_net_socket_t *sock);
 size_t _z_serial_read(_z_sys_net_socket_t sock, uint8_t *ptr, size_t len);
 size_t _z_serial_write(_z_sys_net_socket_t sock, const uint8_t *ptr, size_t len);
 
+// Platforms that can wait for serial data with a timeout define ZP_SERIAL_WAIT_READABLE. On the other platforms, a
+// serial connection attempt blocks until the remote answers.
+#if defined(ZENOH_LINUX) || defined(ZENOH_MACOS) || defined(ZENOH_BSD)
+#define ZP_SERIAL_WAIT_READABLE 1
+// Returns _Z_RES_OK if data can be read, Z_ETIMEDOUT if no data arrived in time, or another error code.
+z_result_t _z_serial_wait_readable(_z_sys_net_socket_t sock, uint32_t timeout_ms);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

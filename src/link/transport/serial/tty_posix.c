@@ -19,6 +19,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <sys/select.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -178,6 +179,29 @@ size_t _z_serial_read(_z_sys_net_socket_t sock, uint8_t *ptr, size_t len) { retu
 
 size_t _z_serial_write(_z_sys_net_socket_t sock, const uint8_t *ptr, size_t len) {
     return _z_posix_tty_write(sock, ptr, len);
+}
+
+z_result_t _z_serial_wait_readable(_z_sys_net_socket_t sock, uint32_t timeout_ms) {
+    if (sock._fd < 0 || sock._fd >= FD_SETSIZE) {
+        _Z_ERROR_RETURN(_Z_ERR_INVALID);
+    }
+
+    fd_set read_fds;
+    FD_ZERO(&read_fds);
+    FD_SET(sock._fd, &read_fds);
+    struct timeval timeout = {
+        .tv_sec = (time_t)(timeout_ms / 1000U),
+        .tv_usec = (suseconds_t)((timeout_ms % 1000U) * 1000U),
+    };
+
+    int res = select(sock._fd + 1, &read_fds, NULL, NULL, &timeout);
+    if (res == 0 || (res < 0 && errno == EINTR)) {
+        return Z_ETIMEDOUT;
+    }
+    if (res < 0) {
+        _Z_ERROR_RETURN(_Z_ERR_GENERIC);
+    }
+    return _Z_RES_OK;
 }
 
 #endif /* Z_FEATURE_LINK_SERIAL == 1 && POSIX */
