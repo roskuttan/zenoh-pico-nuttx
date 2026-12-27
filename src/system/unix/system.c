@@ -32,6 +32,7 @@
 #include "zenoh-pico/system/common/system_error.h"
 #include "zenoh-pico/system/platform.h"
 
+#if !defined(ZENOH_NUTTX)  // Implemented in src/system/nuttx/random.c
 /*------------------ Random ------------------*/
 uint8_t z_random_u8(void) {
     uint8_t ret = 0;
@@ -96,6 +97,7 @@ void z_random_fill(void *buf, size_t len) {
     arc4random_buf(buf, len);
 #endif
 }
+#endif  // !defined(ZENOH_NUTTX)
 
 /*------------------ Memory ------------------*/
 void *z_malloc(size_t size) { return malloc(size); }
@@ -107,6 +109,19 @@ void z_free(void *ptr) { free(ptr); }
 #if Z_FEATURE_MULTI_THREAD == 1
 /*------------------ Task ------------------*/
 z_result_t _z_task_init(_z_task_t *task, z_task_attr_t *attr, void *(*fun)(void *), void *arg) {
+#if defined(ZENOH_NUTTX) && defined(CONFIG_ZENOH_PICO_TASK_STACKSIZE)
+    // The NuttX default stack size for threads (2 KiB on most boards) is too small for the Zenoh-Pico tasks.
+    if (attr == NULL) {
+        z_task_attr_t default_attr;
+        _Z_RETURN_IF_SYS_ERR(pthread_attr_init(&default_attr));
+        int res = pthread_attr_setstacksize(&default_attr, CONFIG_ZENOH_PICO_TASK_STACKSIZE);
+        if (res == 0) {
+            res = pthread_create(task, &default_attr, fun, arg);
+        }
+        (void)pthread_attr_destroy(&default_attr);
+        _Z_CHECK_SYS_ERR(res);
+    }
+#endif
     _Z_CHECK_SYS_ERR(pthread_create(task, attr, fun, arg));
 }
 

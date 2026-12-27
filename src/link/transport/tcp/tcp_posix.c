@@ -32,6 +32,13 @@
 #include "zenoh-pico/utils/logging.h"
 #include "zenoh-pico/utils/pointers.h"
 
+// Without write buffers, NuttX sends the data before send() returns and doesn't support SO_LINGER.
+#if defined(ZENOH_NUTTX) && !defined(CONFIG_NET_SOLINGER)
+#define ZP_TCP_LINGER 0
+#else
+#define ZP_TCP_LINGER 1
+#endif
+
 static z_result_t _z_tcp_posix_endpoint_init(_z_sys_net_endpoint_t *ep, const char *s_address, const char *s_port) {
     z_result_t ret = _Z_RES_OK;
 
@@ -86,6 +93,7 @@ static z_result_t _z_tcp_posix_open(_z_sys_net_socket_t *sock, const _z_sys_net_
             ret = _Z_ERR_GENERIC;
         }
 #endif
+#if ZP_TCP_LINGER == 1
         struct linger ling;
         ling.l_onoff = 1;
         ling.l_linger = Z_TRANSPORT_LEASE / 1000;
@@ -94,6 +102,7 @@ static z_result_t _z_tcp_posix_open(_z_sys_net_socket_t *sock, const _z_sys_net_
             _Z_ERROR_LOG(_Z_ERR_GENERIC);
             ret = _Z_ERR_GENERIC;
         }
+#endif
 
 #if defined(ZENOH_MACOS) || defined(ZENOH_BSD)
         int nosigpipe_val = 1;
@@ -147,6 +156,7 @@ static z_result_t _z_tcp_posix_listen(_z_sys_net_socket_t *sock, const _z_sys_ne
         ret = _Z_ERR_GENERIC;
     }
 #endif
+#if ZP_TCP_LINGER == 1
     struct linger ling;
     ling.l_onoff = 1;
     ling.l_linger = Z_TRANSPORT_LEASE / 1000;
@@ -155,6 +165,7 @@ static z_result_t _z_tcp_posix_listen(_z_sys_net_socket_t *sock, const _z_sys_ne
         _Z_ERROR_LOG(_Z_ERR_GENERIC);
         ret = _Z_ERR_GENERIC;
     }
+#endif
 #if defined(ZENOH_MACOS) || defined(ZENOH_BSD)
     int nosigpipe_val = 1;
     setsockopt(sock->_fd, SOL_SOCKET, SO_NOSIGPIPE, (void *)&nosigpipe_val, sizeof(int));
@@ -241,6 +252,7 @@ static z_result_t _z_tcp_posix_accept(const _z_sys_net_socket_t *sock_in, _z_sys
         _Z_ERROR_RETURN(_Z_ERR_GENERIC);
     }
 #endif
+#if ZP_TCP_LINGER == 1
     struct linger ling;
     ling.l_onoff = 1;
     ling.l_linger = Z_TRANSPORT_LEASE / 1000;
@@ -248,6 +260,7 @@ static z_result_t _z_tcp_posix_accept(const _z_sys_net_socket_t *sock_in, _z_sys
         close(con_socket);
         _Z_ERROR_RETURN(_Z_ERR_GENERIC);
     }
+#endif
 
     sock_out->_fd = con_socket;
     return _Z_RES_OK;
@@ -292,7 +305,7 @@ static size_t _z_tcp_posix_read_exact(_z_sys_net_socket_t sock, uint8_t *ptr, si
 }
 
 static size_t _z_tcp_posix_write(_z_sys_net_socket_t sock, const uint8_t *ptr, size_t len) {
-#if defined(ZENOH_LINUX)
+#if defined(ZENOH_LINUX) || defined(ZENOH_NUTTX)
     return (size_t)send(sock._fd, ptr, len, MSG_NOSIGNAL);
 #else
     return (size_t)send(sock._fd, ptr, len, 0);

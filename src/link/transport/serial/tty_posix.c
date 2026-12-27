@@ -14,7 +14,8 @@
 
 #include "zenoh-pico/link/transport/serial.h"
 
-#if Z_FEATURE_LINK_SERIAL == 1 && (defined(ZENOH_LINUX) || defined(ZENOH_MACOS) || defined(ZENOH_BSD))
+#if Z_FEATURE_LINK_SERIAL == 1 && \
+    (defined(ZENOH_LINUX) || defined(ZENOH_MACOS) || defined(ZENOH_BSD) || defined(ZENOH_NUTTX))
 
 #include <errno.h>
 #include <fcntl.h>

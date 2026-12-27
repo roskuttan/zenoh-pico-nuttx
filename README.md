@@ -36,6 +36,7 @@ Currently, zenoh-pico provides support for the following (RT)OSs and protocols:
 |      **OpenCR**       | UDP (unicast and multicast), TCP |         IPv4        |                        WiFi                        |
 |    **Emscripten**     |             Websocket            |      IPv4, IPv6     |                   WiFi, Ethernet                   |
 | **FreeRTOS-Plus-TCP** |         UDP (unicast), TCP       |         IPv4        |                      Ethernet                      |
+|       **NuttX**       |         UDP (unicast), TCP       |         IPv4        |                  Ethernet, Serial                  |
 | **Raspberry Pi Pico** | UDP (unicast and multicast), TCP |         IPv4        |      WiFi (for "W" version), Serial, USB (CDC)     |
 
 Check the website [zenoh.io](http://zenoh.io) and the [roadmap](https://github.com/eclipse-zenoh/roadmap) for more detailed information.
@@ -491,6 +492,51 @@ zenohd -l serial//dev/ttyACM1#baudrate=112500
     ```bash
     zenohd -l serial//dev/ttyACM0#baudrate=115200
     ```
+
+#### 2.2.8. NuttX
+
+Zenoh-pico is built as an external application of [NuttX](https://nuttx.apache.org), with either of its build systems.
+
+Note: tested with the NuttX simulator (`sim`) and with QEMU (`qemu-armv7a`).
+
+1. Get NuttX and its applications, and link the `nuttx` folder of zenoh-pico as `apps/external`:
+
+    ```bash
+    git clone https://github.com/apache/nuttx.git nuttx
+    git clone https://github.com/apache/nuttx-apps.git apps
+    ln -s /path/to/zenoh-pico/nuttx apps/external
+    ```
+
+2. Configure your board, then enable `Zenoh-Pico` and `Example programs` in the `Application Configuration` menu:
+
+    ```bash
+    cd nuttx
+    ./tools/configure.sh <board>:nsh
+    make menuconfig
+    ```
+
+    The links that can be selected depend on the configuration of NuttX: the serial link needs `CONFIG_SERIAL`,
+    the TCP link needs `CONFIG_NET_TCP`, and the UDP link needs `CONFIG_NET_UDP`.
+
+3. Build and flash NuttX as usual, and run the examples from the NuttX shell:
+
+    ```bash
+    nsh> z_pub -e tcp/192.168.1.1:7447
+    nsh> z_sub -e serial//dev/ttyS1#baudrate=115200
+    ```
+
+    For the serial link, compile zenohd with the `zenoh/transport_serial` feature and run it on the host with:
+
+    ```bash
+    zenohd -l serial//dev/ttyUSB0#baudrate=115200
+    ```
+
+Each device needs a different random seed to get a unique Zenoh ID. If your chip has a random number generator, enable it
+(`CONFIG_DEV_URANDOM_ARCH`). Otherwise, zenoh-pico combines the clocks with the unique ID of the board, if
+`CONFIG_BOARDCTL_UNIQUEID` is enabled. Without a random number generator, a unique ID and a real-time clock, two devices
+can get the same Zenoh ID.
+
+The tests in `tests/nuttx` run the examples in the simulator and in QEMU, against a router.
 
 ## 3. Running the Examples
 
